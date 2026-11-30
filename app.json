@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "NEXA AI",
+    "slug": "nexa-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#090B12"
+    },
+    "android": {
+      "package": "com.yourbrand.nexaai",
+      "adaptiveIcon": {
+        "backgroundColor": "#090B12"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
