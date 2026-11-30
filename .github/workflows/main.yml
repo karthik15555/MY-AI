@@ -28,10 +28,13 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Prepare Expo Android project
+      - name: Fix Expo dependency versions
         run: |
+          npx expo install --fix
           npx expo install expo-asset @expo/metro-runtime
-          npx expo prebuild --platform android --no-install
+
+      - name: Generate clean Android project
+        run: npx expo prebuild --clean --platform android --no-install
 
       - name: Build APK
         run: |
