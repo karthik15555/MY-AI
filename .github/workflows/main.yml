@@ -36,7 +36,7 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --clean --platform android
 
-            - name: Build APK
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
@@ -46,4 +46,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MY-AI-Android-APK
-                    path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
