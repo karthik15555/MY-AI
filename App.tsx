@@ -805,7 +805,59 @@ const styles = StyleSheet.create({
     color: C.text,
     fontSize: 13
   },
+  
   messages: {
     flex: 1,
     paddingHorizontal: 15,
-    paddingTop: 1
+    paddingTop: 15
+  },
+  message: {
+    padding: 12,
+    borderRadius: 14,
+    marginVertical: 5
+  },
+  userMessage: {
+    backgroundColor: C.primary,
+    alignSelf: "flex-end",
+    maxWidth: "85%"
+  },
+  assistantMessage: {
+    backgroundColor: C.card,
+    alignSelf: "flex-start",
+    maxWidth: "90%"
+  },
+  messageText: {
+    color: C.text,
+    fontSize: 15,
+    lineHeight: 22
+  },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    borderTopWidth: 1,
+    borderTopColor: C.border
+  },
+  input: {
+    flex: 1,
+    backgroundColor: C.card,
+    color: C.text,
+    borderRadius: 15,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    fontSize: 15
+  },
+  sendButton: {
+    backgroundColor: C.primary,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 9
+  },
+  bottomSpace: {
+    height: 10
+  }
+});
+
