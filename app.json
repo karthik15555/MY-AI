@@ -1,7 +1,8 @@
+
 {
   "expo": {
-    "name": "NEXA AI",
-    "slug": "nexa-ai",
+    "name": "MY AI",
+    "slug": "my-ai",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -10,7 +11,7 @@
       "backgroundColor": "#090B12"
     },
     "android": {
-      "package": "com.yourbrand.nexaai",
+      "package": "com.myai.personal",
       "adaptiveIcon": {
         "backgroundColor": "#090B12"
       }
