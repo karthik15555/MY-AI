@@ -16,8 +16,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 
-const API_URL =
-  "https://my-ai-api.t-karthik2994.workers.dev";
+const API_URL = "https://my-ai-api.t-karthik2994.workers.dev";
 
 const C = {
   bg: "#090B12",
@@ -37,36 +36,25 @@ const MODELS = [
     icon: "✳"
   },
   {
-    id: "claude",
-    name: "Claude",
-    company: "Anthropic",
-    color: "#E7A879",
-    icon: "✴"
-  },
-  {
     id: "gemini",
     name: "Gemini",
     company: "Google",
     color: "#8AB4FF",
     icon: "✦"
-  },
-  {
-    id: "deepseek",
-    name: "DeepSeek",
-    company: "DeepSeek",
-    color: "#5B9BFF",
-    icon: "◆"
   }
-];
+] as const;
+
+type Model = typeof MODELS[number];
 
 type Message = {
   id: string;
   role: "user" | "assistant";
   text: string;
+  modelName?: string;
 };
 
 export default function App() {
-  const [model, setModel] = useState(MODELS[0]);
+  const [model, setModel] = useState<Model>(MODELS[0]);
   const [picker, setPicker] = useState(false);
   const [screen, setScreen] = useState("Home");
   const [chatOpen, setChatOpen] = useState(false);
@@ -82,62 +70,58 @@ export default function App() {
     setScreen("Home");
   };
 
+  const addAssistantMessage = (text: string) => {
+    setMessages(old => [
+      ...old,
+      {
+        id: Date.now() + "a",
+        role: "assistant",
+        text,
+        modelName: model.name
+      }
+    ]);
+  };
+
   const sendMessage = async () => {
     const value = prompt.trim();
 
     if (!value || isLoading) return;
 
-    const userMessage: Message = {
-      id: Date.now() + "u",
-      role: "user",
-      text: value
-    };
+    setMessages(old => [
+      ...old,
+      {
+        id: Date.now() + "u",
+        role: "user",
+        text: value
+      }
+    ]);
 
-    setMessages(old => [...old, userMessage]);
     setHistory(old => [value, ...old]);
     setPrompt("");
-
-    if (model.id !== "openai") {
-      setMessages(old => [
-        ...old,
-        {
-          id: Date.now() + "a",
-          role: "assistant",
-          text: `${model.name} is not connected yet. ChatGPT is currently available.`
-        }
-      ]);
-      return;
-    }
-
     setIsLoading(true);
 
     try {
+      const provider =
+        model.id === "gemini" ? "gemini" : "chatgpt";
+
       const response = await fetch(API_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          message: value
+          message: value,
+          provider
         })
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.error || "AI request failed"
-        );
+        throw new Error(data.error || "AI request failed");
       }
 
-      setMessages(old => [
-        ...old,
-        {
-          id: Date.now() + "a",
-          role: "assistant",
-          text: data.answer || "No answer received."
-        }
-      ]);
+      addAssistantMessage(data.answer || "No answer received.");
 
     } catch (error) {
       const errorMessage =
@@ -145,14 +129,8 @@ export default function App() {
           ? error.message
           : "Please try again.";
 
-      setMessages(old => [
-        ...old,
-        {
-          id: Date.now() + "e",
-          role: "assistant",
-          text: "Connection error: " + errorMessage
-        }
-      ]);
+      addAssistantMessage("Connection error: " + errorMessage);
+
     } finally {
       setIsLoading(false);
     }
@@ -165,14 +143,10 @@ export default function App() {
       {chatOpen ? (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={
-            Platform.OS === "ios" ? "padding" : undefined
-          }
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={styles.chatHeader}>
-            <Pressable
-              onPress={() => setChatOpen(false)}
-            >
+            <Pressable onPress={() => setChatOpen(false)}>
               <Ionicons
                 name="arrow-back"
                 size={24}
@@ -184,12 +158,7 @@ export default function App() {
               style={styles.modelSelector}
               onPress={() => setPicker(true)}
             >
-              <Text
-                style={{
-                  color: model.color,
-                  fontSize: 19
-                }}
-              >
+              <Text style={{ color: model.color, fontSize: 19 }}>
                 {model.icon}
               </Text>
 
@@ -218,8 +187,8 @@ export default function App() {
               </Text>
 
               <Text style={styles.subtitle}>
-                Your personal AI workspace. Choose an AI
-                agent and start chatting.
+                Your personal AI workspace. Choose ChatGPT
+                or Gemini and start chatting.
               </Text>
 
               {[
@@ -247,9 +216,7 @@ export default function App() {
           ) : (
             <ScrollView
               style={styles.messages}
-              contentContainerStyle={{
-                paddingBottom: 20
-              }}
+              contentContainerStyle={{ paddingBottom: 20 }}
             >
               {messages.map(message => (
                 <View
@@ -264,7 +231,7 @@ export default function App() {
                   <Text style={styles.messageLabel}>
                     {message.role === "user"
                       ? "YOU"
-                      : model.name.toUpperCase()}
+                      : (message.modelName || model.name).toUpperCase()}
                   </Text>
 
                   <Text style={styles.messageText}>
@@ -280,7 +247,7 @@ export default function App() {
                     size="small"
                   />
                   <Text style={styles.loadingText}>
-                    MY AI is thinking...
+                    {model.name} is thinking...
                   </Text>
                 </View>
               )}
@@ -318,9 +285,7 @@ export default function App() {
             <Text style={styles.disclaimer}>
               {isLoading
                 ? "MY AI · Thinking..."
-                : model.id === "openai"
-                ? "MY AI · Powered by ChatGPT"
-                : "MY AI · Provider not connected yet"}
+                : `MY AI · Powered by ${model.name}`}
             </Text>
           </View>
         </KeyboardAvoidingView>
@@ -353,9 +318,7 @@ export default function App() {
             </Pressable>
           </View>
 
-          <ScrollView
-            contentContainerStyle={styles.page}
-          >
+          <ScrollView contentContainerStyle={styles.page}>
             {screen === "Home" && (
               <>
                 <Text style={styles.greeting}>
@@ -363,7 +326,7 @@ export default function App() {
                 </Text>
 
                 <Text style={styles.title}>
-                  One space.{"\n"}Four powerful AIs.
+                  One space.{"\n"}Two powerful AIs.
                 </Text>
 
                 <Text style={styles.subtitle}>
@@ -400,7 +363,7 @@ export default function App() {
                 </View>
 
                 <Text style={styles.sectionTitle}>
-                  Your AI agents
+                  Your AI assistants
                 </Text>
 
                 {MODELS.map(item => (
@@ -475,7 +438,7 @@ export default function App() {
             {screen === "Agents" && (
               <>
                 <Text style={styles.title}>
-                  AI agents
+                  AI assistants
                 </Text>
 
                 <Text style={styles.subtitle}>
@@ -500,12 +463,7 @@ export default function App() {
                       {item.icon}
                     </Text>
 
-                    <Text
-                      style={[
-                        styles.agentName,
-                        { flex: 1 }
-                      ]}
-                    >
+                    <Text style={[styles.agentName, { flex: 1 }]}>
                       {item.name}
                     </Text>
 
@@ -541,7 +499,7 @@ export default function App() {
                   </Text>
 
                   <Text style={styles.cardSubtitle}>
-                    4 AI agents · Dark mode
+                    2 AI assistants · Dark mode
                   </Text>
                 </View>
               </>
@@ -810,28 +768,25 @@ const styles = StyleSheet.create({
     backgroundColor: C.card,
     paddingHorizontal: 15,
     paddingVertical: 10,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: C.border
+    borderRadius: 14
   },
   modelName: {
     color: C.text,
+    fontSize: 15,
     fontWeight: "700"
   },
   welcome: {
     flex: 1,
     justifyContent: "center",
-    alignItems: "center",
-    padding: 25
+    paddingHorizontal: 23
   },
   welcomeTitle: {
     color: C.text,
-    fontSize: 25,
+    fontSize: 27,
     fontWeight: "900",
-    marginTop: 20
+    marginTop: 15
   },
   suggestion: {
-    width: "100%",
     backgroundColor: C.card,
     borderWidth: 1,
     borderColor: C.border,
@@ -839,8 +794,8 @@ const styles = StyleSheet.create({
     padding: 15,
     marginTop: 12,
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center"
+    alignItems: "center",
+    justifyContent: "space-between"
   },
   suggestionText: {
     color: C.text,
@@ -848,90 +803,8 @@ const styles = StyleSheet.create({
   },
   messages: {
     flex: 1,
-    padding: 17
+    paddingHorizontal: 15,
+    paddingTop: 15
   },
   message: {
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 14
-  },
-  userMessage: {
-    backgroundColor: "#292344",
-    alignSelf: "flex-end",
-    maxWidth: "90%"
-  },
-  aiMessage: {
-    backgroundColor: C.card,
-    alignSelf: "flex-start",
-    width: "95%"
-  },
-  messageLabel: {
-    color: C.purple,
-    fontSize: 10,
-    fontWeight: "800",
-    marginBottom: 9
-  },
-  messageText: {
-    color: C.text,
-    fontSize: 14,
-    lineHeight: 22
-  },
-  loadingBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 14
-  },
-  loadingText: {
-    color: C.muted,
-    fontSize: 13
-  },
-  composerArea: {
-    padding: 14,
-    borderTopWidth: 1,
-    borderTopColor: C.border
-  },
-  composer: {
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 18,
-    padding: 12,
-    minHeight: 95
-  },
-  input: {
-    color: C.text,
-    fontSize: 15,
-    minHeight: 45,
-    maxHeight: 110
-  },
-  sendButton: {
-    backgroundColor: C.purple,
-    width: 39,
-    height: 39,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "flex-end"
-  },
-  disclaimer: {
-    color: C.muted,
-    fontSize: 10,
-    textAlign: "center",
-    marginTop: 10
-  },
-  modalBackground: {
-    flex: 1,
-    backgroundColor: "#000000AA",
-    justifyContent: "flex-end"
-  },
-  modalCard: {
-    backgroundColor: C.card,
-    borderTopLeftRadius: 25,
-    borderTopRightRadius: 25,
-    padding: 22,
-    paddingBottom: 35,
-    borderWidth: 1,
-    borderColor: C.border
-  }
-});
+    padding:
