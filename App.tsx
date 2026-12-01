@@ -807,4 +807,8 @@ const styles = StyleSheet.create({
     paddingTop: 15
   },
   message: {
-    padding:
+  padding: 12,
+  borderRadius: 14,
+  marginVertical: 5,
+},
+    
