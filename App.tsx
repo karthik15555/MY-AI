@@ -895,7 +895,4 @@ const styles = StyleSheet.create({
   },
 });
 
-  borderRadius: 14,
-  marginVertical: 5,
-},
-    
+
