@@ -11,12 +11,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   Modal,
-  ActivityIndicator
+  ActivityIndicator,
+  Alert
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 
-const API_URL = "https://my-ai-api.t-karthik2994.workers.dev";
+const API_URL =
+  "https://my-ai-api.t-karthik2994.workers.dev";
 
 const C = {
   bg: "#090B12",
@@ -24,7 +26,9 @@ const C = {
   border: "#252D40",
   text: "#F5F7FF",
   muted: "#929BB1",
-  purple: "#9475FF"
+  purple: "#9475FF",
+  green: "#75D9B2",
+  blue: "#8AB4FF"
 };
 
 const MODELS = [
@@ -32,14 +36,14 @@ const MODELS = [
     id: "openai",
     name: "ChatGPT",
     company: "OpenAI",
-    color: "#75D9B2",
+    color: C.green,
     icon: "✳"
   },
   {
     id: "gemini",
     name: "Gemini",
     company: "Google",
-    color: "#8AB4FF",
+    color: C.blue,
     icon: "✦"
   }
 ] as const;
@@ -63,6 +67,7 @@ export default function App() {
   const [history, setHistory] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Start a new chat
   const startChat = () => {
     setMessages([]);
     setPrompt("");
@@ -70,39 +75,54 @@ export default function App() {
     setScreen("Home");
   };
 
-  const addAssistantMessage = (text: string) => {
+  // Add an AI answer
+  const addAssistantMessage = (
+    text: string,
+    modelName: string
+  ) => {
     setMessages(old => [
       ...old,
       {
-        id: Date.now() + "a",
+        id: Date.now().toString() + Math.random(),
         role: "assistant",
         text,
-        modelName: model.name
+        modelName
       }
     ]);
   };
 
-  const sendMessage = async () => {
-    const value = prompt.trim();
+  // Send a message to ChatGPT or Gemini
+  const sendMessage = async (suggestedText?: string) => {
+    const value = (suggestedText ?? prompt).trim();
 
     if (!value || isLoading) return;
+
+    const selectedModel = model;
+
+    setChatOpen(true);
+    setPrompt("");
 
     setMessages(old => [
       ...old,
       {
-        id: Date.now() + "u",
+        id: Date.now().toString(),
         role: "user",
         text: value
       }
     ]);
 
-    setHistory(old => [value, ...old]);
-    setPrompt("");
+    setHistory(old => [
+      value,
+      ...old.filter(item => item !== value)
+    ].slice(0, 50));
+
     setIsLoading(true);
 
     try {
       const provider =
-        model.id === "gemini" ? "gemini" : "chatgpt";
+        selectedModel.id === "gemini"
+          ? "gemini"
+          : "chatgpt";
 
       const response = await fetch(API_URL, {
         method: "POST",
@@ -115,24 +135,38 @@ export default function App() {
         })
       });
 
-      const data = await response.json();
+      const responseText = await response.text();
+
+      let data: any;
+
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          "The server returned an invalid response."
+        );
+      }
 
       if (!response.ok) {
-        throw new Error(data.error || "AI request failed");
+        throw new Error(
+          data.error || "AI request failed."
+        );
       }
 
       addAssistantMessage(
-        data.answer || "No answer received."
+        data.answer || "No answer received.",
+        selectedModel.name
       );
 
     } catch (error) {
       const errorMessage =
         error instanceof Error
           ? error.message
-          : "Please try again.";
+          : "Please check your internet connection.";
 
       addAssistantMessage(
-        "Connection error: " + errorMessage
+        "Connection error: " + errorMessage,
+        selectedModel.name
       );
 
     } finally {
@@ -140,17 +174,44 @@ export default function App() {
     }
   };
 
+  // Select an assistant
+  const selectModel = (item: Model) => {
+    setModel(item);
+    setPicker(false);
+    setMessages([]);
+    setPrompt("");
+    setChatOpen(true);
+  };
+
+  // Open a history item
+  const openHistory = (item: string) => {
+    setMessages([]);
+    setPrompt(item);
+    setChatOpen(true);
+    setScreen("Home");
+  };
+
+  // Main application
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
 
       {chatOpen ? (
+
+        // CHAT SCREEN
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={
+            Platform.OS === "ios"
+              ? "padding"
+              : undefined
+          }
         >
           <View style={styles.chatHeader}>
-            <Pressable onPress={() => setChatOpen(false)}>
+            <Pressable
+              style={styles.backButton}
+              onPress={() => setChatOpen(false)}
+            >
               <Ionicons
                 name="arrow-back"
                 size={24}
@@ -162,7 +223,12 @@ export default function App() {
               style={styles.modelSelector}
               onPress={() => setPicker(true)}
             >
-              <Text style={{ color: model.color, fontSize: 19 }}>
+              <Text
+                style={{
+                  color: model.color,
+                  fontSize: 19
+                }}
+              >
                 {model.icon}
               </Text>
 
@@ -176,13 +242,29 @@ export default function App() {
                 color={C.muted}
               />
             </Pressable>
+
+            <Pressable
+              style={styles.newChatButton}
+              onPress={startChat}
+            >
+              <Ionicons
+                name="create-outline"
+                size={22}
+                color="#FFFFFF"
+              />
+            </Pressable>
           </View>
 
           {messages.length === 0 ? (
-            <View style={styles.welcome}>
+
+            // WELCOME SCREEN
+            <ScrollView
+              contentContainerStyle={styles.welcome}
+              keyboardShouldPersistTaps="handled"
+            >
               <Ionicons
                 name="sparkles"
-                size={35}
+                size={38}
                 color={C.purple}
               />
 
@@ -191,36 +273,63 @@ export default function App() {
               </Text>
 
               <Text style={styles.subtitle}>
-                Your personal AI workspace. Choose ChatGPT
-                or Gemini and start chatting.
+                Your personal AI workspace.
+                Choose ChatGPT or Gemini and start chatting.
               </Text>
 
               {[
-                "Write something for me",
-                "Explain a difficult topic",
-                "Help me build an app"
+                {
+                  title: "Write something for me",
+                  icon: "create-outline"
+                },
+                {
+                  title: "Explain a difficult topic",
+                  icon: "bulb-outline"
+                },
+                {
+                  title: "Help me build an app",
+                  icon: "code-slash-outline"
+                }
               ].map(item => (
                 <Pressable
-                  key={item}
-                  style={styles.suggestion}
-                  onPress={() => setPrompt(item)}
+                  key={item.title}
+                  style={({ pressed }) => [
+                    styles.suggestion,
+                    pressed && styles.pressed
+                  ]}
+                  disabled={isLoading}
+                  onPress={() => sendMessage(item.title)}
                 >
-                  <Text style={styles.suggestionText}>
-                    {item}
-                  </Text>
+                  <View style={styles.suggestionLeft}>
+                    <Ionicons
+                      name={item.icon as any}
+                      color={C.purple}
+                      size={20}
+                    />
+
+                    <Text style={styles.suggestionText}>
+                      {item.title}
+                    </Text>
+                  </View>
 
                   <Ionicons
                     name="arrow-up-outline"
                     color={C.muted}
-                    size={18}
+                    size={19}
                   />
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
+
           ) : (
+
+            // MESSAGES
             <ScrollView
               style={styles.messages}
-              contentContainerStyle={{ paddingBottom: 20 }}
+              contentContainerStyle={{
+                paddingBottom: 25
+              }}
+              keyboardShouldPersistTaps="handled"
             >
               {messages.map(message => (
                 <View
@@ -235,7 +344,10 @@ export default function App() {
                   <Text style={styles.messageLabel}>
                     {message.role === "user"
                       ? "YOU"
-                      : (message.modelName || model.name).toUpperCase()}
+                      : (
+                          message.modelName ||
+                          model.name
+                        ).toUpperCase()}
                   </Text>
 
                   <Text style={styles.messageText}>
@@ -250,6 +362,7 @@ export default function App() {
                     color={C.purple}
                     size="small"
                   />
+
                   <Text style={styles.loadingText}>
                     {model.name} is thinking...
                   </Text>
@@ -258,6 +371,7 @@ export default function App() {
             </ScrollView>
           )}
 
+          {/* MESSAGE INPUT */}
           <View style={styles.composerArea}>
             <View style={styles.composer}>
               <TextInput
@@ -268,32 +382,39 @@ export default function App() {
                 multiline
                 editable={!isLoading}
                 style={styles.input}
+                onSubmitEditing={() => sendMessage()}
               />
 
               <Pressable
                 style={[
                   styles.sendButton,
-                  isLoading && { opacity: 0.5 }
+                  (!prompt.trim() || isLoading) &&
+                    styles.disabledButton
                 ]}
-                onPress={sendMessage}
-                disabled={isLoading}
+                onPress={() => sendMessage()}
+                disabled={!prompt.trim() || isLoading}
               >
-                <Ionicons
-                  name="arrow-up"
-                  color="#FFFFFF"
-                  size={21}
-                />
+                {isLoading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Ionicons
+                    name="arrow-up"
+                    color="#FFFFFF"
+                    size={22}
+                  />
+                )}
               </Pressable>
             </View>
 
             <Text style={styles.disclaimer}>
-              {isLoading
-                ? "MY AI · Thinking..."
-                : `MY AI · Powered by ${model.name}`}
+              MY AI · Powered by {model.name}
             </Text>
           </View>
         </KeyboardAvoidingView>
+
       ) : (
+
+        // MAIN APPLICATION
         <>
           <View style={styles.header}>
             <View style={styles.brandIcon}>
@@ -322,7 +443,12 @@ export default function App() {
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.page}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.page}
+          >
+
+            {/* HOME */}
             {screen === "Home" && (
               <>
                 <Text style={styles.greeting}>
@@ -361,7 +487,7 @@ export default function App() {
                     <Ionicons
                       name="arrow-forward"
                       color="#FFFFFF"
-                      size={18}
+                      size={19}
                     />
                   </Pressable>
                 </View>
@@ -374,10 +500,7 @@ export default function App() {
                   <Pressable
                     key={item.id}
                     style={styles.agentCard}
-                    onPress={() => {
-                      setModel(item);
-                      startChat();
-                    }}
+                    onPress={() => selectModel(item)}
                   >
                     <Text
                       style={{
@@ -408,21 +531,35 @@ export default function App() {
               </>
             )}
 
+            {/* HISTORY */}
             {screen === "History" && (
               <>
                 <Text style={styles.title}>
                   Chat history
                 </Text>
 
+                <Text style={styles.subtitle}>
+                  Your recent questions in this session.
+                </Text>
+
                 {history.length === 0 ? (
-                  <Text style={styles.subtitle}>
-                    No conversations yet.
-                  </Text>
+                  <View style={styles.emptyBox}>
+                    <Ionicons
+                      name="time-outline"
+                      size={38}
+                      color={C.muted}
+                    />
+
+                    <Text style={styles.subtitle}>
+                      No chats yet. Start a conversation!
+                    </Text>
+                  </View>
                 ) : (
                   history.map((item, index) => (
-                    <View
+                    <Pressable
                       key={index}
                       style={styles.agentCard}
+                      onPress={() => openHistory(item)}
                     >
                       <Ionicons
                         name="chatbubble-outline"
@@ -430,15 +567,28 @@ export default function App() {
                         size={22}
                       />
 
-                      <Text style={styles.agentName}>
+                      <Text
+                        style={[
+                          styles.agentName,
+                          { flex: 1 }
+                        ]}
+                        numberOfLines={2}
+                      >
                         {item}
                       </Text>
-                    </View>
+
+                      <Ionicons
+                        name="chevron-forward"
+                        color={C.muted}
+                        size={18}
+                      />
+                    </Pressable>
                   ))
                 )}
               </>
             )}
 
+            {/* AGENTS */}
             {screen === "Agents" && (
               <>
                 <Text style={styles.title}>
@@ -446,17 +596,14 @@ export default function App() {
                 </Text>
 
                 <Text style={styles.subtitle}>
-                  Choose your AI assistant.
+                  Select the AI you want to use.
                 </Text>
 
                 {MODELS.map(item => (
                   <Pressable
                     key={item.id}
                     style={styles.agentCard}
-                    onPress={() => {
-                      setModel(item);
-                      startChat();
-                    }}
+                    onPress={() => selectModel(item)}
                   >
                     <Text
                       style={{
@@ -467,9 +614,15 @@ export default function App() {
                       {item.icon}
                     </Text>
 
-                    <Text style={[styles.agentName, { flex: 1 }]}>
-                      {item.name}
-                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.agentName}>
+                        {item.name}
+                      </Text>
+
+                      <Text style={styles.agentCompany}>
+                        {item.company}
+                      </Text>
+                    </View>
 
                     <Ionicons
                       name="arrow-forward"
@@ -481,6 +634,7 @@ export default function App() {
               </>
             )}
 
+            {/* PROFILE */}
             {screen === "Profile" && (
               <>
                 <Text style={styles.title}>
@@ -490,7 +644,7 @@ export default function App() {
                 <View style={styles.mainCard}>
                   <Ionicons
                     name="person-circle-outline"
-                    size={45}
+                    size={48}
                     color={C.purple}
                   />
 
@@ -499,23 +653,59 @@ export default function App() {
                   </Text>
 
                   <Text style={styles.subtitle}>
-                    Personal AI workspace
+                    Your personal AI workspace.
                   </Text>
 
                   <Text style={styles.cardSubtitle}>
                     2 AI assistants · Dark mode
                   </Text>
                 </View>
+
+                <Text style={styles.sectionTitle}>
+                  About MY AI
+                </Text>
+
+                <View style={styles.agentCard}>
+                  <Ionicons
+                    name="sparkles-outline"
+                    color={C.purple}
+                    size={22}
+                  />
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.agentName}>
+                      MY AI
+                    </Text>
+
+                    <Text style={styles.agentCompany}>
+                      Your personal AI workspace
+                    </Text>
+                  </View>
+                </View>
               </>
             )}
+
           </ScrollView>
 
+          {/* BOTTOM NAVIGATION */}
           <View style={styles.bottomNav}>
             {[
-              { name: "Home", icon: "home-outline" },
-              { name: "History", icon: "time-outline" },
-              { name: "Agents", icon: "grid-outline" },
-              { name: "Profile", icon: "person-outline" }
+              {
+                name: "Home",
+                icon: "home-outline"
+              },
+              {
+                name: "History",
+                icon: "time-outline"
+              },
+              {
+                name: "Agents",
+                icon: "grid-outline"
+              },
+              {
+                name: "Profile",
+                icon: "person-outline"
+              }
             ].map(item => (
               <Pressable
                 key={item.name}
@@ -548,6 +738,7 @@ export default function App() {
         </>
       )}
 
+      {/* MODEL PICKER */}
       <Modal
         visible={picker}
         transparent
@@ -562,6 +753,8 @@ export default function App() {
             style={styles.modalCard}
             onPress={() => {}}
           >
+            <View style={styles.modalHandle} />
+
             <Text style={styles.sectionTitle}>
               Choose your AI
             </Text>
@@ -610,17 +803,20 @@ export default function App() {
   );
 }
 
+// ALL STYLES
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: C.bg
   },
+
   header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 20,
     paddingVertical: 16
   },
+
   brandIcon: {
     width: 38,
     height: 38,
@@ -629,12 +825,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center"
   },
+
   brand: {
     color: C.text,
     fontSize: 23,
     fontWeight: "900",
     marginLeft: 10
   },
+
   roundButton: {
     width: 42,
     height: 42,
@@ -645,10 +843,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.border
   },
+
   page: {
     padding: 20,
     paddingBottom: 30
   },
+
   greeting: {
     color: C.purple,
     fontSize: 11,
@@ -656,6 +856,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     marginTop: 20
   },
+
   title: {
     color: C.text,
     fontSize: 34,
@@ -663,12 +864,14 @@ const styles = StyleSheet.create({
     marginTop: 12,
     lineHeight: 42
   },
+
   subtitle: {
     color: C.muted,
     fontSize: 14,
     lineHeight: 22,
     marginTop: 9
   },
+
   mainCard: {
     backgroundColor: C.card,
     borderWidth: 1,
@@ -677,23 +880,27 @@ const styles = StyleSheet.create({
     padding: 22,
     marginTop: 25
   },
+
   cardLabel: {
     color: C.muted,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.5
   },
+
   cardTitle: {
     color: C.text,
     fontSize: 25,
     fontWeight: "800",
     marginTop: 10
   },
+
   cardSubtitle: {
     color: C.muted,
     fontSize: 13,
     marginTop: 5
   },
+
   primaryButton: {
     backgroundColor: C.purple,
     padding: 15,
@@ -701,14 +908,16 @@ const styles = StyleSheet.create({
     marginTop: 23,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 10
+    justifyContent: "center"
   },
+
   primaryButtonText: {
     color: "#FFFFFF",
     fontWeight: "800",
-    fontSize: 15
+    fontSize: 15,
+    marginRight: 10
   },
+
   sectionTitle: {
     color: C.text,
     fontSize: 19,
@@ -716,6 +925,7 @@ const styles = StyleSheet.create({
     marginTop: 27,
     marginBottom: 15
   },
+
   agentCard: {
     backgroundColor: C.card,
     borderColor: C.border,
@@ -724,19 +934,21 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 11,
     flexDirection: "row",
-    alignItems: "center",
-    gap: 14
+    alignItems: "center"
   },
+
   agentName: {
     color: C.text,
     fontSize: 15,
     fontWeight: "700"
   },
+
   agentCompany: {
     color: C.muted,
     fontSize: 12,
     marginTop: 4
   },
+
   bottomNav: {
     flexDirection: "row",
     justifyContent: "space-around",
@@ -746,50 +958,75 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: Platform.OS === "ios" ? 20 : 12
   },
+
   navItem: {
     alignItems: "center",
-    gap: 5,
     minWidth: 65
   },
+
   navText: {
     color: C.muted,
     fontSize: 10,
-    fontWeight: "600"
+    fontWeight: "600",
+    marginTop: 5
   },
+
   chatHeader: {
     height: 65,
-    paddingHorizontal: 18,
+    paddingHorizontal: 15,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: 1,
     borderBottomColor: C.border
   },
+
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+
   modelSelector: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
     backgroundColor: C.card,
     paddingHorizontal: 15,
     paddingVertical: 10,
     borderRadius: 14
   },
+
   modelName: {
     color: C.text,
     fontSize: 15,
-    fontWeight: "700"
+    fontWeight: "700",
+    marginHorizontal: 9
   },
+
+  newChatButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: C.card,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+
   welcome: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 23
+    paddingHorizontal: 23,
+    paddingVertical: 25
   },
+
   welcomeTitle: {
     color: C.text,
     fontSize: 27,
     fontWeight: "900",
     marginTop: 15
   },
+
   suggestion: {
     backgroundColor: C.card,
     borderWidth: 1,
@@ -801,63 +1038,150 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between"
   },
+
+  suggestionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1
+  },
+
   suggestionText: {
     color: C.text,
-    fontSize: 13
+    fontSize: 13,
+    marginLeft: 12,
+    flex: 1
   },
-  
+
+  pressed: {
+    opacity: 0.65
+  },
+
   messages: {
     flex: 1,
     paddingHorizontal: 15,
     paddingTop: 15
   },
+
   message: {
-    padding: 12,
-    borderRadius: 14,
-    marginVertical: 5
-  },
-  userMessage: {
-    backgroundColor: C.primary,
-    alignSelf: "flex-end",
-    maxWidth: "85%"
-  },
-  assistantMessage: {
-    backgroundColor: C.card,
-    alignSelf: "flex-start",
+    padding: 14,
+    borderRadius: 16,
+    marginVertical: 6,
     maxWidth: "90%"
   },
+
+  userMessage: {
+    backgroundColor: "#49368D",
+    alignSelf: "flex-end"
+  },
+
+  aiMessage: {
+    backgroundColor: C.card,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: C.border
+  },
+
+  messageLabel: {
+    color: C.purple,
+    fontSize: 10,
+    fontWeight: "900",
+    marginBottom: 8
+  },
+
   messageText: {
     color: C.text,
     fontSize: 15,
-    lineHeight: 22
+    lineHeight: 23
   },
-  inputContainer: {
+
+  loadingBox: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 12,
+    padding: 14
+  },
+
+  loadingText: {
+    color: C.muted,
+    fontSize: 13,
+    marginLeft: 10
+  },
+
+  composerArea: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 7,
     borderTopWidth: 1,
     borderTopColor: C.border
   },
+
+  composer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: C.card,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 7
+  },
+
   input: {
     flex: 1,
-    backgroundColor: C.card,
     color: C.text,
-    borderRadius: 15,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    fontSize: 15
+    fontSize: 15,
+    maxHeight: 110,
+    minHeight: 42,
+    paddingHorizontal: 10,
+    paddingVertical: 9
   },
+
   sendButton: {
-    backgroundColor: C.primary,
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    backgroundColor: C.purple,
+    width: 43,
+    height: 43,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+
+  disabledButton: {
+    opacity: 0.45
+  },
+
+  disclaimer: {
+    color: C.muted,
+    fontSize: 10,
+    textAlign: "center",
+    marginTop: 8
+  },
+
+  emptyBox: {
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 9
+    padding: 30
   },
-  bottomSpace: {
-    height: 10
+
+  modalBackground: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.75)",
+    justifyContent: "flex-end"
+  },
+
+  modalCard: {
+    backgroundColor: C.card,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 22,
+    paddingBottom: 35,
+    borderWidth: 1,
+    borderColor: C.border
+  },
+
+  modalHandle: {
+    width: 42,
+    height: 5,
+    borderRadius: 5,
+    backgroundColor: C.muted,
+    alignSelf: "center",
+    marginBottom: 8
   }
 });
-
