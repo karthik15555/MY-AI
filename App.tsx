@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import {
   SafeAreaView,
@@ -9,10 +10,14 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
-  Modal
+  Modal,
+  ActivityIndicator
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
+
+const API_URL =
+  "https://my-ai-api.t-karthik2994.workers.dev";
 
 const C = {
   bg: "#090B12",
@@ -24,10 +29,34 @@ const C = {
 };
 
 const MODELS = [
-  { id: "openai", name: "ChatGPT", company: "OpenAI", color: "#75D9B2", icon: "✳" },
-  { id: "claude", name: "Claude", company: "Anthropic", color: "#E7A879", icon: "✴" },
-  { id: "gemini", name: "Gemini", company: "Google", color: "#8AB4FF", icon: "✦" },
-  { id: "deepseek", name: "DeepSeek", company: "DeepSeek", color: "#5B9BFF", icon: "◆" }
+  {
+    id: "openai",
+    name: "ChatGPT",
+    company: "OpenAI",
+    color: "#75D9B2",
+    icon: "✳"
+  },
+  {
+    id: "claude",
+    name: "Claude",
+    company: "Anthropic",
+    color: "#E7A879",
+    icon: "✴"
+  },
+  {
+    id: "gemini",
+    name: "Gemini",
+    company: "Google",
+    color: "#8AB4FF",
+    icon: "✦"
+  },
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    company: "DeepSeek",
+    color: "#5B9BFF",
+    icon: "◆"
+  }
 ];
 
 type Message = {
@@ -44,6 +73,7 @@ export default function App() {
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [history, setHistory] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
   const startChat = () => {
     setMessages([]);
@@ -52,56 +82,146 @@ export default function App() {
     setScreen("Home");
   };
 
-  const sendMessage = () => {
+  const sendMessage = async () => {
     const value = prompt.trim();
-    if (!value) return;
 
-    setMessages(old => [
-      ...old,
-      { id: Date.now() + "u", role: "user", text: value },
-      {
-        id: Date.now() + "a",
-        role: "assistant",
-        text: `${model.name} is selected. This is the MY AI demo. Real AI responses will be enabled when the secure API connection is added.`
-      }
-    ]);
+    if (!value || isLoading) return;
 
+    const userMessage: Message = {
+      id: Date.now() + "u",
+      role: "user",
+      text: value
+    };
+
+    setMessages(old => [...old, userMessage]);
     setHistory(old => [value, ...old]);
     setPrompt("");
+
+    if (model.id !== "openai") {
+      setMessages(old => [
+        ...old,
+        {
+          id: Date.now() + "a",
+          role: "assistant",
+          text: `${model.name} is not connected yet. ChatGPT is currently available.`
+        }
+      ]);
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: value
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "AI request failed"
+        );
+      }
+
+      setMessages(old => [
+        ...old,
+        {
+          id: Date.now() + "a",
+          role: "assistant",
+          text: data.answer || "No answer received."
+        }
+      ]);
+
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : "Please try again.";
+
+      setMessages(old => [
+        ...old,
+        {
+          id: Date.now() + "e",
+          role: "assistant",
+          text: "Connection error: " + errorMessage
+        }
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
   };
-    return (
+
+  return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
 
       {chatOpen ? (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={
+            Platform.OS === "ios" ? "padding" : undefined
+          }
         >
           <View style={styles.chatHeader}>
-            <Pressable onPress={() => setChatOpen(false)}>
-              <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+            <Pressable
+              onPress={() => setChatOpen(false)}
+            >
+              <Ionicons
+                name="arrow-back"
+                size={24}
+                color="#FFFFFF"
+              />
             </Pressable>
 
             <Pressable
               style={styles.modelSelector}
               onPress={() => setPicker(true)}
             >
-              <Text style={{ color: model.color, fontSize: 19 }}>
+              <Text
+                style={{
+                  color: model.color,
+                  fontSize: 19
+                }}
+              >
                 {model.icon}
               </Text>
-              <Text style={styles.modelName}>{model.name}</Text>
-              <Ionicons name="chevron-down" size={16} color={C.muted} />
+
+              <Text style={styles.modelName}>
+                {model.name}
+              </Text>
+
+              <Ionicons
+                name="chevron-down"
+                size={16}
+                color={C.muted}
+              />
             </Pressable>
           </View>
 
           {messages.length === 0 ? (
             <View style={styles.welcome}>
-              <Ionicons name="sparkles" size={35} color={C.purple} />
-              <Text style={styles.welcomeTitle}>What can I help with?</Text>
-              <Text style={styles.subtitle}>
-                Your personal AI workspace. Choose an AI agent and start chatting.
+              <Ionicons
+                name="sparkles"
+                size={35}
+                color={C.purple}
+              />
+
+              <Text style={styles.welcomeTitle}>
+                What can I help with?
               </Text>
+
+              <Text style={styles.subtitle}>
+                Your personal AI workspace. Choose an AI
+                agent and start chatting.
+              </Text>
+
               {[
                 "Write something for me",
                 "Explain a difficult topic",
@@ -112,13 +232,25 @@ export default function App() {
                   style={styles.suggestion}
                   onPress={() => setPrompt(item)}
                 >
-                  <Text style={styles.suggestionText}>{item}</Text>
-                  <Ionicons name="arrow-up-outline" color={C.muted} size={18} />
+                  <Text style={styles.suggestionText}>
+                    {item}
+                  </Text>
+
+                  <Ionicons
+                    name="arrow-up-outline"
+                    color={C.muted}
+                    size={18}
+                  />
                 </Pressable>
               ))}
             </View>
           ) : (
-            <ScrollView style={styles.messages}>
+            <ScrollView
+              style={styles.messages}
+              contentContainerStyle={{
+                paddingBottom: 20
+              }}
+            >
               {messages.map(message => (
                 <View
                   key={message.id}
@@ -130,11 +262,28 @@ export default function App() {
                   ]}
                 >
                   <Text style={styles.messageLabel}>
-                    {message.role === "user" ? "YOU" : model.name.toUpperCase()}
+                    {message.role === "user"
+                      ? "YOU"
+                      : model.name.toUpperCase()}
                   </Text>
-                  <Text style={styles.messageText}>{message.text}</Text>
+
+                  <Text style={styles.messageText}>
+                    {message.text}
+                  </Text>
                 </View>
               ))}
+
+              {isLoading && (
+                <View style={styles.loadingBox}>
+                  <ActivityIndicator
+                    color={C.purple}
+                    size="small"
+                  />
+                  <Text style={styles.loadingText}>
+                    MY AI is thinking...
+                  </Text>
+                </View>
+              )}
             </ScrollView>
           )}
 
@@ -146,50 +295,113 @@ export default function App() {
                 placeholder="Message MY AI..."
                 placeholderTextColor={C.muted}
                 multiline
+                editable={!isLoading}
                 style={styles.input}
               />
-              <Pressable style={styles.sendButton} onPress={sendMessage}>
-                <Ionicons name="arrow-up" color="#FFFFFF" size={21} />
+
+              <Pressable
+                style={[
+                  styles.sendButton,
+                  isLoading && { opacity: 0.5 }
+                ]}
+                onPress={sendMessage}
+                disabled={isLoading}
+              >
+                <Ionicons
+                  name="arrow-up"
+                  color="#FFFFFF"
+                  size={21}
+                />
               </Pressable>
             </View>
-            <Text style={styles.disclaimer}>MY AI · Phase 1 demo</Text>
+
+            <Text style={styles.disclaimer}>
+              {isLoading
+                ? "MY AI · Thinking..."
+                : model.id === "openai"
+                ? "MY AI · Powered by ChatGPT"
+                : "MY AI · Provider not connected yet"}
+            </Text>
           </View>
         </KeyboardAvoidingView>
       ) : (
         <>
           <View style={styles.header}>
             <View style={styles.brandIcon}>
-              <Ionicons name="sparkles" size={21} color="#FFFFFF" />
+              <Ionicons
+                name="sparkles"
+                size={21}
+                color="#FFFFFF"
+              />
             </View>
+
             <Text style={styles.brand}>
               MY<Text style={{ color: C.purple }}> AI</Text>
             </Text>
+
             <View style={{ flex: 1 }} />
-            <Pressable style={styles.roundButton} onPress={startChat}>
-              <Ionicons name="create-outline" size={22} color="#FFFFFF" />
+
+            <Pressable
+              style={styles.roundButton}
+              onPress={startChat}
+            >
+              <Ionicons
+                name="create-outline"
+                size={22}
+                color="#FFFFFF"
+              />
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.page}>
+          <ScrollView
+            contentContainerStyle={styles.page}
+          >
             {screen === "Home" && (
               <>
-                <Text style={styles.greeting}>YOUR PERSONAL AI</Text>
-                <Text style={styles.title}>One space.{"\n"}Four powerful AIs.</Text>
+                <Text style={styles.greeting}>
+                  YOUR PERSONAL AI
+                </Text>
+
+                <Text style={styles.title}>
+                  One space.{"\n"}Four powerful AIs.
+                </Text>
+
                 <Text style={styles.subtitle}>
                   Welcome to your personal AI workspace.
                 </Text>
 
                 <View style={styles.mainCard}>
-                  <Text style={styles.cardLabel}>CURRENT ASSISTANT</Text>
-                  <Text style={styles.cardTitle}>{model.name}</Text>
-                  <Text style={styles.cardSubtitle}>{model.company}</Text>
-                  <Pressable style={styles.primaryButton} onPress={startChat}>
-                    <Text style={styles.primaryButtonText}>Start chatting</Text>
-                    <Ionicons name="arrow-forward" color="#FFFFFF" size={18} />
+                  <Text style={styles.cardLabel}>
+                    CURRENT ASSISTANT
+                  </Text>
+
+                  <Text style={styles.cardTitle}>
+                    {model.name}
+                  </Text>
+
+                  <Text style={styles.cardSubtitle}>
+                    {model.company}
+                  </Text>
+
+                  <Pressable
+                    style={styles.primaryButton}
+                    onPress={startChat}
+                  >
+                    <Text style={styles.primaryButtonText}>
+                      Start chatting
+                    </Text>
+
+                    <Ionicons
+                      name="arrow-forward"
+                      color="#FFFFFF"
+                      size={18}
+                    />
                   </Pressable>
                 </View>
 
-                <Text style={styles.sectionTitle}>Your AI agents</Text>
+                <Text style={styles.sectionTitle}>
+                  Your AI agents
+                </Text>
 
                 {MODELS.map(item => (
                   <Pressable
@@ -200,14 +412,30 @@ export default function App() {
                       startChat();
                     }}
                   >
-                    <Text style={{ color: item.color, fontSize: 26 }}>
+                    <Text
+                      style={{
+                        color: item.color,
+                        fontSize: 26
+                      }}
+                    >
                       {item.icon}
                     </Text>
+
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.agentName}>{item.name}</Text>
-                      <Text style={styles.agentCompany}>{item.company}</Text>
+                      <Text style={styles.agentName}>
+                        {item.name}
+                      </Text>
+
+                      <Text style={styles.agentCompany}>
+                        {item.company}
+                      </Text>
                     </View>
-                    <Ionicons name="chevron-forward" color={C.muted} size={19} />
+
+                    <Ionicons
+                      name="chevron-forward"
+                      color={C.muted}
+                      size={19}
+                    />
                   </Pressable>
                 ))}
               </>
@@ -215,22 +443,45 @@ export default function App() {
 
             {screen === "History" && (
               <>
-                <Text style={styles.title}>Chat history</Text>
+                <Text style={styles.title}>
+                  Chat history
+                </Text>
+
                 {history.length === 0 ? (
-                  <Text style={styles.subtitle}>No conversations yet.</Text>
-                ) : history.map((item, index) => (
-                  <View key={index} style={styles.agentCard}>
-                    <Ionicons name="chatbubble-outline" color={C.purple} size={22} />
-                    <Text style={styles.agentName}>{item}</Text>
-                  </View>
-                ))}
+                  <Text style={styles.subtitle}>
+                    No conversations yet.
+                  </Text>
+                ) : (
+                  history.map((item, index) => (
+                    <View
+                      key={index}
+                      style={styles.agentCard}
+                    >
+                      <Ionicons
+                        name="chatbubble-outline"
+                        color={C.purple}
+                        size={22}
+                      />
+
+                      <Text style={styles.agentName}>
+                        {item}
+                      </Text>
+                    </View>
+                  ))
+                )}
               </>
             )}
 
             {screen === "Agents" && (
               <>
-                <Text style={styles.title}>AI agents</Text>
-                <Text style={styles.subtitle}>Choose your AI assistant.</Text>
+                <Text style={styles.title}>
+                  AI agents
+                </Text>
+
+                <Text style={styles.subtitle}>
+                  Choose your AI assistant.
+                </Text>
+
                 {MODELS.map(item => (
                   <Pressable
                     key={item.id}
@@ -240,13 +491,29 @@ export default function App() {
                       startChat();
                     }}
                   >
-                    <Text style={{ color: item.color, fontSize: 25 }}>
+                    <Text
+                      style={{
+                        color: item.color,
+                        fontSize: 25
+                      }}
+                    >
                       {item.icon}
                     </Text>
-                    <Text style={[styles.agentName, { flex: 1 }]}>
+
+                    <Text
+                      style={[
+                        styles.agentName,
+                        { flex: 1 }
+                      ]}
+                    >
                       {item.name}
                     </Text>
-                    <Ionicons name="arrow-forward" color={C.muted} size={18} />
+
+                    <Ionicons
+                      name="arrow-forward"
+                      color={C.muted}
+                      size={18}
+                    />
                   </Pressable>
                 ))}
               </>
@@ -254,12 +521,28 @@ export default function App() {
 
             {screen === "Profile" && (
               <>
-                <Text style={styles.title}>Your profile</Text>
+                <Text style={styles.title}>
+                  Your profile
+                </Text>
+
                 <View style={styles.mainCard}>
-                  <Ionicons name="person-circle-outline" size={45} color={C.purple} />
-                  <Text style={styles.cardTitle}>MY AI User</Text>
-                  <Text style={styles.subtitle}>Personal AI workspace</Text>
-                  <Text style={styles.cardSubtitle}>4 AI agents · Dark mode</Text>
+                  <Ionicons
+                    name="person-circle-outline"
+                    size={45}
+                    color={C.purple}
+                  />
+
+                  <Text style={styles.cardTitle}>
+                    MY AI User
+                  </Text>
+
+                  <Text style={styles.subtitle}>
+                    Personal AI workspace
+                  </Text>
+
+                  <Text style={styles.cardSubtitle}>
+                    4 AI agents · Dark mode
+                  </Text>
                 </View>
               </>
             )}
@@ -280,12 +563,19 @@ export default function App() {
                 <Ionicons
                   name={item.icon as any}
                   size={21}
-                  color={screen === item.name ? C.purple : C.muted}
+                  color={
+                    screen === item.name
+                      ? C.purple
+                      : C.muted
+                  }
                 />
+
                 <Text
                   style={[
                     styles.navText,
-                    screen === item.name && { color: C.purple }
+                    screen === item.name && {
+                      color: C.purple
+                    }
                   ]}
                 >
                   {item.name}
@@ -296,13 +586,24 @@ export default function App() {
         </>
       )}
 
-      <Modal visible={picker} transparent animationType="slide">
+      <Modal
+        visible={picker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPicker(false)}
+      >
         <Pressable
           style={styles.modalBackground}
           onPress={() => setPicker(false)}
         >
-          <View style={styles.modalCard}>
-            <Text style={styles.sectionTitle}>Choose your AI</Text>
+          <Pressable
+            style={styles.modalCard}
+            onPress={() => {}}
+          >
+            <Text style={styles.sectionTitle}>
+              Choose your AI
+            </Text>
+
             {MODELS.map(item => (
               <Pressable
                 key={item.id}
@@ -312,24 +613,41 @@ export default function App() {
                   setPicker(false);
                 }}
               >
-                <Text style={{ color: item.color, fontSize: 25 }}>
+                <Text
+                  style={{
+                    color: item.color,
+                    fontSize: 25
+                  }}
+                >
                   {item.icon}
                 </Text>
+
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.agentName}>{item.name}</Text>
-                  <Text style={styles.agentCompany}>{item.company}</Text>
+                  <Text style={styles.agentName}>
+                    {item.name}
+                  </Text>
+
+                  <Text style={styles.agentCompany}>
+                    {item.company}
+                  </Text>
                 </View>
+
                 {model.id === item.id && (
-                  <Ionicons name="checkmark-circle" color={C.purple} size={22} />
+                  <Ionicons
+                    name="checkmark-circle"
+                    color={C.purple}
+                    size={22}
+                  />
                 )}
               </Pressable>
             ))}
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </SafeAreaView>
   );
 }
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -340,10 +658,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 20,
     paddingVertical: 16
-  },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center"
   },
   brandIcon: {
     width: 38,
@@ -562,6 +876,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22
   },
+  loadingBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 14
+  },
+  loadingText: {
+    color: C.muted,
+    fontSize: 13
+  },
   composerArea: {
     padding: 14,
     borderTopWidth: 1,
@@ -609,22 +933,5 @@ const styles = StyleSheet.create({
     paddingBottom: 35,
     borderWidth: 1,
     borderColor: C.border
-  },
-  emptyCard: {
-    backgroundColor: C.card,
-    borderRadius: 18,
-    padding: 25,
-    alignItems: "center",
-    marginTop: 25,
-    gap: 12
-  },
-  profileIcon: {
-    width: 65,
-    height: 65,
-    borderRadius: 22,
-    backgroundColor: C.purple,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12
   }
 });
