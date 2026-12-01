@@ -121,7 +121,9 @@ export default function App() {
         throw new Error(data.error || "AI request failed");
       }
 
-      addAssistantMessage(data.answer || "No answer received.");
+      addAssistantMessage(
+        data.answer || "No answer received."
+      );
 
     } catch (error) {
       const errorMessage =
@@ -129,7 +131,9 @@ export default function App() {
           ? error.message
           : "Please try again.";
 
-      addAssistantMessage("Connection error: " + errorMessage);
+      addAssistantMessage(
+        "Connection error: " + errorMessage
+      );
 
     } finally {
       setIsLoading(false);
@@ -804,95 +808,4 @@ const styles = StyleSheet.create({
   messages: {
     flex: 1,
     paddingHorizontal: 15,
-    paddingTop: 15
-  },
-  
-  message: {
-    padding: 15,
-    borderRadius: 16,
-    marginBottom: 12,
-    maxWidth: "90%",
-  },
-  userMessage: {
-    backgroundColor: "#30264F",
-    alignSelf: "flex-end",
-  },
-  aiMessage: {
-    backgroundColor: C.card,
-    alignSelf: "flex-start",
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  messageLabel: {
-    color: C.purple,
-    fontSize: 10,
-    fontWeight: "800",
-    marginBottom: 7,
-  },
-  messageText: {
-    color: C.text,
-    fontSize: 15,
-    lineHeight: 23,
-  },
-  loadingBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 15,
-  },
-  loadingText: {
-    color: C.muted,
-    fontSize: 13,
-  },
-  composerArea: {
-    paddingHorizontal: 13,
-    paddingTop: 10,
-    paddingBottom: 8,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-  },
-  composer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-  },
-  input: {
-    flex: 1,
-    color: C.text,
-    fontSize: 15,
-    maxHeight: 110,
-    paddingVertical: 13,
-  },
-  sendButton: {
-    width: 39,
-    height: 39,
-    borderRadius: 13,
-    backgroundColor: C.purple,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  disclaimer: {
-    color: C.muted,
-    fontSize: 10,
-    textAlign: "center",
-    marginTop: 8,
-  },
-  modalBackground: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    justifyContent: "flex-end",
-  },
-  modalCard: {
-    backgroundColor: C.bg,
-    borderTopLeftRadius: 25,
-    borderTopRightRadius: 25,
-    padding: 20,
-    paddingBottom: 35,
-  },
-});
-
-
+    paddingTop: 1
